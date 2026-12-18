@@ -117,7 +117,7 @@ def embedded(data):
                 found.append((index, name))
             start = index + 1
             if len(found) > 40:
-                return found
+                return sorted(found)
     return sorted(found)
 
 
@@ -228,7 +228,9 @@ def main():
         for flag in flags[:10]:
             print(f"  {flag}")
 
-    keyword_lines = [line for line in runs if KEYWORDS.search(line)]
+    keyword_re = re.compile(re.escape(args.grep), re.I) if args.grep else None
+    keyword_lines = [line for line in runs
+                     if KEYWORDS.search(line) or (keyword_re and keyword_re.search(line))]
     if keyword_lines:
         print(f"\nkeyword strings ({len(keyword_lines)}):")
         for line in keyword_lines[:args.max_strings]:

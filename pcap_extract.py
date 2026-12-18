@@ -104,7 +104,13 @@ def main():
             if item.is_file():
                 print(f"  {item.name} ({item.stat().st_size} bytes)")
 
-    for index in range(args.streams):
+    stream_out = run(tshark, pcap, ["-Y", "tcp", "-T", "fields", "-e", "tcp.stream"],
+                     "TCP stream indexes", limit=20)
+    stream_ids = sorted({int(value) for line in stream_out.splitlines()
+                         for value in [line.strip()] if value.isdigit()})
+    if not stream_ids:
+        print("\n(no TCP streams in this capture)")
+    for index in stream_ids[:args.streams]:
         run(tshark, pcap, ["-q", "-z", f"follow,tcp,ascii,{index}"], f"TCP stream {index}", limit=60)
 
     print("\nAlso try in Wireshark: Statistics > Conversations, then right-click > Apply as Filter.")

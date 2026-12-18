@@ -39,7 +39,10 @@ def decode(token):
     return header, payload, (parts[2] if len(parts) > 2 else "")
 
 
-def sign_hs256(header, payload, secret):
+def sign_hs256(header, payload, secret, keep_alg=False):
+    if not keep_alg:
+        header = dict(header)
+        header["alg"] = "HS256"
     data = f"{encode(header)}.{encode(payload)}".encode()
     sig = hmac.new(secret.encode(), data, hashlib.sha256).digest()
     return f"{data.decode()}.{b64e(sig)}"
@@ -111,6 +114,8 @@ def main():
     ap.add_argument("--wordlist", help="HS256 secret wordlist")
     ap.add_argument("--set", action="append", metavar="KEY=VALUE", help="modify a claim (repeatable)")
     ap.add_argument("--secret", help="re-sign with this HS256 secret")
+    ap.add_argument("--keep-alg", action="store_true",
+                    help="keep the original header alg when re-signing (default: force HS256)")
     ap.add_argument("--none", action="store_true", help="emit an alg:none token")
     args = ap.parse_args()
 
@@ -132,7 +137,7 @@ def main():
         print("Variants worth trying: none, None, NONE, nOnE; blank signature or keep the original.")
 
     if args.secret:
-        print(f"\nHS256 re-signed (secret={args.secret!r}):\n" + sign_hs256(header, payload, args.secret))
+        print(f"\nHS256 re-signed (secret={args.secret!r}):\n" + sign_hs256(header, payload, args.secret, args.keep_alg))
 
     if args.set and not (args.secret or args.none):
         print("\nClaims changed but not signed. Add --secret or --none to get a token.")

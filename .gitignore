@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+.venv/
+cacert.der
+cacert.cer
+tests/*-out/
+tests/export/
+notes.local.md

@@ -28,7 +28,7 @@ PRINTABLE = set(string.printable) - set("\x0b\x0c")
 
 # Lower is better when ranking output.
 PRIORITY = {
-    "base64": 0, "hex": 0, "binary": 0, "url": 0, "url-double": 0,
+    "base64": 0, "base32": 0, "hex": 0, "binary": 0, "url": 0, "url-double": 0,
     "gzip": 0, "zlib": 0, "bz2": 0, "base64+gzip": 0, "base64+zlib": 0,
     "hex+gzip": 0, "hex+zlib": 0, "charcodes": 1, "rot13": 1, "reverse": 2,
 }
@@ -86,18 +86,28 @@ def decompress(raw):
     return None
 
 
-def b64_raw(text):
+def b64_candidates(text):
+    """Every base64/base32 reading of text, so base32 is not shadowed by base64."""
     if len(text) < 8 or not re.fullmatch(r"[A-Za-z0-9+/=_\-\s]+", text):
-        return None
+        return []
     compact = re.sub(r"\s", "", text)
-    for decoder in (base64.b64decode, base64.urlsafe_b64decode, base64.b32decode):
+    b64_padded = compact + "=" * (-len(compact) % 4)
+    b32_padded = compact.upper() + "=" * (-len(compact) % 8)
+    candidates = []
+    seen = set()
+    for label, decoder, value in (
+        ("base64", base64.b64decode, b64_padded),
+        ("base64", base64.urlsafe_b64decode, b64_padded),
+        ("base32", base64.b32decode, b32_padded),
+    ):
         try:
-            raw = decoder(compact + "=" * (-len(compact) % 4))
+            raw = decoder(value)
         except Exception:
             continue
-        if len(raw) >= 3:
-            return raw
-    return None
+        if len(raw) >= 3 and raw not in seen:
+            seen.add(raw)
+            candidates.append((label, raw))
+    return candidates
 
 
 def hex_raw(text):
@@ -156,14 +166,13 @@ def transforms(text):
         if value:
             out.append((label, value))
 
-    raw = b64_raw(text)
-    if raw:
+    for label, raw in b64_candidates(text):
         text_value = as_text(raw)
         if text_value:
-            out.append(("base64", text_value))
+            out.append((label, text_value))
         packed = decompress(raw)
         if packed:
-            out.append((f"base64+{packed[0]}", packed[1]))
+            out.append((f"{label}+{packed[0]}", packed[1]))
 
     raw = hex_raw(text)
     if raw:
